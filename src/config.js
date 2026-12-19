@@ -68,16 +68,28 @@ export const Config = z.object({
     .volatile(),
 })
 
+const VOLATILE_WRITE = Symbol.for('cosmokit.volatile.write')
+
+function unwrapVolatile(value) {
+  if (value && typeof value === 'object' && VOLATILE_WRITE in value && typeof value.get === 'function') {
+    return value.get()
+  }
+  return value
+}
+
 function readString(value) {
-  return typeof value === 'string' ? value.trim() : ''
+  const raw = unwrapVolatile(value)
+  return typeof raw === 'string' ? raw.trim() : ''
 }
 
 function readBoolean(value, fallback) {
-  return typeof value === 'boolean' ? value : fallback
+  const raw = unwrapVolatile(value)
+  return typeof raw === 'boolean' ? raw : fallback
 }
 
 function readNonNegativeInt(value, fallback) {
-  const n = Number(value)
+  const raw = unwrapVolatile(value)
+  const n = Number(raw)
   if (!Number.isFinite(n) || n < 0) return fallback
   return Math.min(200, Math.floor(n))
 }
