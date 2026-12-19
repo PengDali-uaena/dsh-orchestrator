@@ -25,6 +25,7 @@ import {
   HAND_BACK_TOOL,
   buildExecutionPrompt,
   buildPlanReviewMessage,
+  buildPlanningBudgetNudge,
   buildPlanningPrompt,
 } from './src/prompts.js'
 import { createSessionStateStore } from './src/state.js'
@@ -89,6 +90,7 @@ export function apply(ctx, rawConfig) {
         plannerLabel,
         executorLabel,
         reviewPending: state.reviewPending,
+        planRemindAfterSteps: cfg.planRemindAfterSteps,
       })
     },
   })
@@ -107,7 +109,8 @@ export function apply(ctx, rawConfig) {
     const state = stateStore.get(agent)
 
     if (hasRealUserMsg) {
-      stateStore.enterPlanning(agent, { reviewPending: false })
+      const nextState = stateStore.enterPlanning(agent, { reviewPending: false })
+      nextState.planningSteps = 1
       return next()
     }
 
@@ -118,25 +121,39 @@ export function apply(ctx, rawConfig) {
         state.executionSteps += 1
         if (state.executionSteps >= cfg.reviewEverySteps && !state.reviewNoticeSent) {
           state.reviewNoticeSent = true
-          const decision = await next()
-          if (decision && decision.kind === 'enter' && Array.isArray(decision.messages)) {
-            const reminder = createPluginUserMessage(
-              `[plan review due] You have executed ${state.executionSteps} steps since the last plan. Call \`${HAND_BACK_TOOL}\` with reason "review_ready" and a concise status report (what is done, what was verified, what remains) so the Orchestrator can review before continuing.`,
-            )
-            return {
-              ...decision,
-              messages: [...decision.messages, reminder],
-            }
-          }
-          return decision
+          return appendStepNotice(
+            next,
+            `[plan review due] You have executed ${state.executionSteps} steps since the last plan. Call \`${HAND_BACK_TOOL}\` with reason "review_ready" and a concise status report (what is done, what was verified, what remains) so the Orchestrator can review before continuing.`,
+          )
         }
       }
     } else if (state.phase === 'planning') {
       state.handoffQueued = false
+      const cfg = getConfig()
+      if (cfg.planRemindAfterSteps > 0) {
+        state.planningSteps += 1
+        const shouldNudge = state.planningSteps >= cfg.planRemindAfterSteps
+          && (state.lastPlanNudgeStep === 0 || state.planningSteps - state.lastPlanNudgeStep >= 4)
+        if (shouldNudge) {
+          state.lastPlanNudgeStep = state.planningSteps
+          return appendStepNotice(next, buildPlanningBudgetNudge(state.planningSteps))
+        }
+      }
     }
 
     return next()
   })
+
+  async function appendStepNotice(next, text) {
+    const decision = await next()
+    if (decision && decision.kind === 'enter' && Array.isArray(decision.messages)) {
+      return {
+        ...decision,
+        messages: [...decision.messages, createPluginUserMessage(text)],
+      }
+    }
+    return decision
+  }
 
   // 6. Handle natural turn completion after an execution turn.
   ctx.on('agent/turn-stopping', async (payload) => {

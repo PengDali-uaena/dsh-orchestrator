@@ -8,7 +8,7 @@
 export const EXIT_PLAN_MODE_TOOL = 'orchestrator_exit_plan_mode'
 export const HAND_BACK_TOOL = 'orchestrator_hand_back_to_planner'
 
-export function buildPlanningPrompt({ plannerLabel, executorLabel, reviewPending }) {
+export function buildPlanningPrompt({ plannerLabel, executorLabel, reviewPending, planRemindAfterSteps = 8 }) {
   const reviewNote = reviewPending
     ? [
         '',
@@ -19,6 +19,10 @@ export function buildPlanningPrompt({ plannerLabel, executorLabel, reviewPending
       ].join('\n')
     : ''
 
+  const budgetLine = planRemindAfterSteps > 0
+    ? `- Keep planning bounded (aim to answer or hand off within ~${planRemindAfterSteps} steps); avoid exhaustive audits or long reasoning before acting.`
+    : '- Keep planning bounded; stop reading once the fix path is clear.'
+
   return [
     '<plan_execute_protocol>',
     `You are the **Orchestrator (Planner)** model (${plannerLabel}).`,
@@ -27,16 +31,17 @@ export function buildPlanningPrompt({ plannerLabel, executorLabel, reviewPending
     'This turn is in **plan mode (read-only)**:',
     '- You may inspect files, search the codebase, and run read-only commands.',
     '- Write/edit tools and mutating shell commands are blocked in this phase.',
+    budgetLine,
     '',
     '## Deciding Whether to Hand Off',
     '- **Pure question / explanation / read-only analysis**: Answer directly in this turn. Do NOT call `' + EXIT_PLAN_MODE_TOOL + '`.',
     '- **Actionable change / file edit / command execution**:',
-    '  1. Investigate thoroughly enough to eliminate guesswork (paths, symbols, constraints, exact behavior).',
-    `  2. Write a complete, self-contained execution plan and call \`${EXIT_PLAN_MODE_TOOL}\` with \`{ plan }\`.`,
+    '  1. Read only the files and symbols needed to identify the exact target paths and edits, then stop inspecting.',
+    `  2. Write a concise, self-contained execution plan and call \`${EXIT_PLAN_MODE_TOOL}\` with \`{ plan }\`.`,
     '  3. Make sure the plan includes:',
     '     - Exact file paths and changes to make',
     '     - Ordered steps and concrete verification commands',
-    '     - A **Re-plan if:** list describing concrete signals that should make the executor hand control back',
+    '     - A **Re-plan if:** list for unverified edge cases or assumptions instead of proving every corner up front',
     '',
     'Do not tell the user you are "switching models" — focus on delivering either the answer or a crisp handoff plan.',
     reviewNote,
@@ -67,6 +72,13 @@ export function buildExecutionPrompt({ plannerLabel, executorLabel, reviewEveryS
     `- When you finish all planned steps and checks cleanly, either call \`${HAND_BACK_TOOL}\` with \`reason: "review_ready"\` or report concisely what you changed and verified.`,
     '</plan_execute_protocol>',
   ].join('\n')
+}
+
+export function buildPlanningBudgetNudge(planningSteps) {
+  return [
+    `[planning budget reached: step ${planningSteps}] Stop reading additional files and stop prolonged reasoning.`,
+    `You already have enough context to act: if this is a pure question, answer the user directly now; otherwise write a concise execution plan using the verified paths (move any unverified edge cases into **Re-plan if:**) and call \`${EXIT_PLAN_MODE_TOOL}\` in this step.`,
+  ].join(' ')
 }
 
 export function buildHandoffToExecutorMessage(plan) {

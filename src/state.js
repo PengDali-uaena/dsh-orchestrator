@@ -11,6 +11,8 @@ function createInitialState() {
   return {
     phase: 'planning',
     currentPlan: '',
+    planningSteps: 0,
+    lastPlanNudgeStep: 0,
     executionSteps: 0,
     reviewPending: false,
     handoffQueued: false,
@@ -44,6 +46,8 @@ export function createSessionStateStore() {
     const state = get(agentOrSessionId)
     state.phase = 'planning'
     state.reviewPending = reviewPending
+    state.planningSteps = 0
+    state.lastPlanNudgeStep = 0
     state.executionSteps = 0
     state.handoffQueued = false
     state.reviewNoticeSent = false
@@ -54,6 +58,8 @@ export function createSessionStateStore() {
     const state = get(agentOrSessionId)
     state.phase = 'executing'
     state.currentPlan = typeof plan === 'string' ? plan : state.currentPlan
+    state.planningSteps = 0
+    state.lastPlanNudgeStep = 0
     state.executionSteps = 0
     state.reviewPending = false
     state.handoffQueued = true

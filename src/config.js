@@ -22,6 +22,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   executorModel: '',
   executorReasoningEffort: '',
   allowReadOnlyShell: true,
+  planRemindAfterSteps: 8,
   reviewEverySteps: 12,
   reviewOnComplete: false,
 })
@@ -54,6 +55,13 @@ export const Config = z.object({
   allowReadOnlyShell: z.boolean()
     .default(DEFAULT_CONFIG.allowReadOnlyShell)
     .description('Allow read-only shell commands during the planning phase while blocking mutating commands.')
+    .volatile(),
+  planRemindAfterSteps: z.number()
+    .min(0)
+    .max(200)
+    .step(1)
+    .default(DEFAULT_CONFIG.planRemindAfterSteps)
+    .description('Remind the planner to wrap up and call orchestrator_exit_plan_mode after this many planning steps (0 disables).')
     .volatile(),
   reviewEverySteps: z.number()
     .min(0)
@@ -107,6 +115,7 @@ export function resolveConfig(raw) {
     executorModel: readString(cfg.executorModel),
     executorReasoningEffort: readString(cfg.executorReasoningEffort),
     allowReadOnlyShell: readBoolean(cfg.allowReadOnlyShell, DEFAULT_CONFIG.allowReadOnlyShell),
+    planRemindAfterSteps: readNonNegativeInt(cfg.planRemindAfterSteps, DEFAULT_CONFIG.planRemindAfterSteps),
     reviewEverySteps: readNonNegativeInt(cfg.reviewEverySteps, DEFAULT_CONFIG.reviewEverySteps),
     reviewOnComplete: readBoolean(cfg.reviewOnComplete, DEFAULT_CONFIG.reviewOnComplete),
   }

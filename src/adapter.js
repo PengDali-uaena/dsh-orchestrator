@@ -19,7 +19,7 @@ const FALLBACK_MODEL_INFO = Object.freeze({
   id: VIRTUAL_MODEL_ID,
   name: VIRTUAL_MODEL_NAME,
   context: { contextWindow: 128_000 },
-  defaultMaxTokens: 8_192,
+  defaultMaxTokens: 65_536,
   inputModalities: ['text'],
 })
 
@@ -57,16 +57,19 @@ function pickTarget(cfg, phase) {
 function mergeResolvedInfo(plannerInfo, executorInfo) {
   if (!plannerInfo && !executorInfo) return { ...FALLBACK_MODEL_INFO }
   if (plannerInfo && !executorInfo) {
+    // Omit defaultMaxTokens so ctx.llm.stream() lets the active phase's adapter materialize its own cap.
+    const { defaultMaxTokens: _ignored, ...rest } = plannerInfo
     return {
-      ...plannerInfo,
+      ...rest,
       provider: VIRTUAL_PROVIDER_ID,
       id: VIRTUAL_MODEL_ID,
       name: VIRTUAL_MODEL_NAME,
     }
   }
   if (!plannerInfo && executorInfo) {
+    const { defaultMaxTokens: _ignored, ...rest } = executorInfo
     return {
-      ...executorInfo,
+      ...rest,
       provider: VIRTUAL_PROVIDER_ID,
       id: VIRTUAL_MODEL_ID,
       name: VIRTUAL_MODEL_NAME,
@@ -78,12 +81,6 @@ function mergeResolvedInfo(plannerInfo, executorInfo) {
   const contextWindow = typeof pWin === 'number' && typeof eWin === 'number'
     ? Math.min(pWin, eWin)
     : (pWin ?? eWin ?? FALLBACK_MODEL_INFO.context.contextWindow)
-
-  const pMax = plannerInfo.defaultMaxTokens
-  const eMax = executorInfo.defaultMaxTokens
-  const defaultMaxTokens = typeof pMax === 'number' && typeof eMax === 'number'
-    ? Math.min(pMax, eMax)
-    : (pMax ?? eMax ?? FALLBACK_MODEL_INFO.defaultMaxTokens)
 
   let inputModalities = ['text']
   if (Array.isArray(plannerInfo.inputModalities) && Array.isArray(executorInfo.inputModalities)) {
@@ -97,7 +94,6 @@ function mergeResolvedInfo(plannerInfo, executorInfo) {
     id: VIRTUAL_MODEL_ID,
     name: VIRTUAL_MODEL_NAME,
     context: { contextWindow },
-    defaultMaxTokens,
     inputModalities,
   }
   if (plannerInfo.systemPromptUpdate === 'in-history' && executorInfo.systemPromptUpdate === 'in-history') {
