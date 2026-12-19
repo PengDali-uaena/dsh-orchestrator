@@ -1,0 +1,56 @@
+{
+  "name": "dsh-orchestrator",
+  "version": "0.1.0",
+  "description": "Antigravity-style two-phase Orchestrator (Plan ↔ Execute ↔ Review) for DeepSeek Harness. Registers a virtual model backed by configurable Orchestrator and Executor models chosen from active providers.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "locale",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "orchestrator",
+    "planner",
+    "executor",
+    "antigravity",
+    "multi-model"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.0-rc.1"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": ">=3.18.5-rc.1 <4.0.0-0 || >=4.0.0-rc.1 <5.0.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "slots",
+        "locale",
+        "remote",
+        "remote.models"
+      ],
+      "immediately": true
+    }
+  }
+}

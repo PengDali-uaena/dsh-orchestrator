@@ -1,0 +1,7 @@
+# Bundle patch for dsh-orchestrator.
+#
+# Mounts the virtual Orchestrator provider/model adapter, plan/execute protocol
+# hooks, and the Plugins configuration page.
+- insert:
+    - id: dsh-orchestrator
+      name: dsh-orchestrator

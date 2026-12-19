@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "编排器 Orchestrator",
+    "description": "仿 Antigravity 的双阶段规划 ↔ 执行 ↔ 复盘编排器，可从已生效供应商与模型中分别选择 Orchestrator 与 Executor 模型。"
+  }
+}

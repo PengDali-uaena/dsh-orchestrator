@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Orchestrator",
+    "description": "Antigravity-style two-phase planner and executor orchestration with configurable active models."
+  }
+}
