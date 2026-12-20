@@ -17,6 +17,7 @@ function createInitialState() {
     reviewPending: false,
     handoffQueued: false,
     reviewNoticeSent: false,
+    fastTracked: false,
   }
 }
 
@@ -51,10 +52,11 @@ export function createSessionStateStore() {
     state.executionSteps = 0
     state.handoffQueued = false
     state.reviewNoticeSent = false
+    state.fastTracked = false
     return state
   }
 
-  function enterExecuting(agentOrSessionId, plan) {
+  function enterExecuting(agentOrSessionId, plan, { handoffQueued = true, fastTracked = false } = {}) {
     const state = get(agentOrSessionId)
     state.phase = 'executing'
     state.currentPlan = typeof plan === 'string' ? plan : state.currentPlan
@@ -62,8 +64,9 @@ export function createSessionStateStore() {
     state.lastPlanNudgeStep = 0
     state.executionSteps = 0
     state.reviewPending = false
-    state.handoffQueued = true
+    state.handoffQueued = handoffQueued
     state.reviewNoticeSent = false
+    state.fastTracked = fastTracked
     return state
   }
 

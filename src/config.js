@@ -25,6 +25,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   planRemindAfterSteps: 8,
   reviewEverySteps: 12,
   reviewOnComplete: false,
+  fastTrackRoutineTurns: true,
 })
 
 export const Config = z.object({
@@ -74,6 +75,10 @@ export const Config = z.object({
     .default(DEFAULT_CONFIG.reviewOnComplete)
     .description('Automatically trigger a planner review turn when an execution turn completes naturally.')
     .volatile(),
+  fastTrackRoutineTurns: z.boolean()
+    .default(DEFAULT_CONFIG.fastTrackRoutineTurns)
+    .description('Route pure commit/push commands and plan continuation confirmations directly to the Executor model without a planning turn.')
+    .volatile(),
 })
 
 const VOLATILE_WRITE = Symbol.for('cosmokit.volatile.write')
@@ -118,6 +123,7 @@ export function resolveConfig(raw) {
     planRemindAfterSteps: readNonNegativeInt(cfg.planRemindAfterSteps, DEFAULT_CONFIG.planRemindAfterSteps),
     reviewEverySteps: readNonNegativeInt(cfg.reviewEverySteps, DEFAULT_CONFIG.reviewEverySteps),
     reviewOnComplete: readBoolean(cfg.reviewOnComplete, DEFAULT_CONFIG.reviewOnComplete),
+    fastTrackRoutineTurns: readBoolean(cfg.fastTrackRoutineTurns, DEFAULT_CONFIG.fastTrackRoutineTurns),
   }
 }
 

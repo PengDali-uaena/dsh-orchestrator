@@ -20,7 +20,13 @@ import {
 } from './src/config.js'
 import { createOrchestratorAdapter } from './src/adapter.js'
 import { createPlanModeGuard } from './src/guard.js'
-import { createPluginUserMessage, isRealUserMessage } from './src/messages.js'
+import {
+  classifyFastTrackIntent,
+  createPluginUserMessage,
+  extractUserMessageText,
+  isRealUserMessage,
+  isTextOnlyUserMessage,
+} from './src/messages.js'
 import {
   HAND_BACK_TOOL,
   buildExecutionPrompt,
@@ -84,6 +90,8 @@ export function apply(ctx, rawConfig) {
           plannerLabel,
           executorLabel,
           reviewEverySteps: cfg.reviewEverySteps,
+          reviewOnComplete: cfg.reviewOnComplete,
+          fastTracked: state.fastTracked,
         })
       }
       return buildPlanningPrompt({
@@ -109,6 +117,24 @@ export function apply(ctx, rawConfig) {
     const state = stateStore.get(agent)
 
     if (hasRealUserMsg) {
+      const cfg = getConfig()
+      if (cfg.fastTrackRoutineTurns) {
+        const realUserMsgs = incomingMessages.filter(isRealUserMessage)
+        if (realUserMsgs.length > 0 && realUserMsgs.every(isTextOnlyUserMessage)) {
+          const combinedText = realUserMsgs.map(extractUserMessageText).join('\n').trim()
+          const fastIntent = classifyFastTrackIntent(combinedText, {
+            hasActivePlan: Boolean(state.currentPlan && state.currentPlan.trim()),
+          })
+          if (fastIntent === 'commit_push') {
+            stateStore.enterExecuting(agent, '', { handoffQueued: false, fastTracked: true })
+            return next()
+          }
+          if (fastIntent === 'continue_plan') {
+            stateStore.enterExecuting(agent, state.currentPlan, { handoffQueued: false, fastTracked: true })
+            return next()
+          }
+        }
+      }
       const nextState = stateStore.enterPlanning(agent, { reviewPending: false })
       nextState.planningSteps = 1
       return next()

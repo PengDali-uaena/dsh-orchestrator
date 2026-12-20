@@ -36,8 +36,12 @@ window.__ModuleLoader__.load({
       'options.title': '编排行为',
       'option.allowReadOnlyShell': '规划阶段允许只读 Shell 命令',
       'option.allowReadOnlyShell.desc': '开启后规划模型可执行 ls / grep / git status 等只读命令，仍会拦截写入与修改命令。',
-      'option.reviewOnComplete': '执行自然结束后自动触发复盘',
-      'option.reviewOnComplete.desc': '开启后即使执行模型未主动调用 hand back 工具，也会再交回规划模型做一次收尾复核。',
+      'option.reviewOnComplete': '执行完成后自动交回规划模型复盘',
+      'option.reviewOnComplete.desc': '关闭后执行模型干净完成时直接向你汇报，不触发 review_ready 回交（仅遇阻/偏离/需决策时才回交）。',
+      'option.fastTrackRoutineTurns': '常规提交与继续确认直通执行模型',
+      'option.fastTrackRoutineTurns.desc': '开启后纯「提交/推送」与已有计划时的纯「继续/执行吧」直接由执行模型处理，跳过规划轮以节省费用。',
+      'option.planRemindAfterSteps': '规划多少步后提醒尽快收口交接',
+      'option.planRemindAfterSteps.desc': '设为 0 表示关闭规划步数提醒（默认 8 步）。',
       'option.reviewEverySteps': '执行多少步后提醒复盘',
       'option.reviewEverySteps.desc': '设为 0 表示关闭周期提醒（默认 12 步）。',
       'save': '保存配置',
@@ -71,8 +75,12 @@ window.__ModuleLoader__.load({
       'options.title': 'Behavior',
       'option.allowReadOnlyShell': 'Allow read-only shell commands in planning phase',
       'option.allowReadOnlyShell.desc': 'Permits read-only commands like ls / grep / git status while still blocking mutating commands.',
-      'option.reviewOnComplete': 'Auto-review when execution ends naturally',
-      'option.reviewOnComplete.desc': 'Triggers a final planner review turn even if the executor finishes without calling hand back.',
+      'option.reviewOnComplete': 'Review with planner on clean completion',
+      'option.reviewOnComplete.desc': 'When off, clean execution turns report directly to you and skip review_ready hand-backs (still hands back on blockers or decisions).',
+      'option.fastTrackRoutineTurns': 'Fast-track routine commit/push & continue turns',
+      'option.fastTrackRoutineTurns.desc': 'Routes pure commit/push commands and plan continuation confirmations straight to the Executor model without a planning turn.',
+      'option.planRemindAfterSteps': 'Planning wrap-up reminder (steps)',
+      'option.planRemindAfterSteps.desc': 'Reminds the planner to finish and hand off after this many steps (0 disables, default 8).',
       'option.reviewEverySteps': 'Plan review checkpoint (steps)',
       'option.reviewEverySteps.desc': 'Reminds the executor to hand back after this many steps (0 disables, default 12).',
       'save': 'Save',
@@ -128,8 +136,10 @@ window.__ModuleLoader__.load({
       executorModel: '',
       executorReasoningEffort: '',
       allowReadOnlyShell: true,
+      planRemindAfterSteps: 8,
       reviewEverySteps: 12,
       reviewOnComplete: false,
+      fastTrackRoutineTurns: true,
     }
 
     function describeError(err) {
@@ -158,8 +168,10 @@ window.__ModuleLoader__.load({
         executorModel: typeof src.executorModel === 'string' ? src.executorModel : '',
         executorReasoningEffort: typeof src.executorReasoningEffort === 'string' ? src.executorReasoningEffort : '',
         allowReadOnlyShell: typeof src.allowReadOnlyShell === 'boolean' ? src.allowReadOnlyShell : DEFAULTS.allowReadOnlyShell,
+        planRemindAfterSteps: Number.isFinite(Number(src.planRemindAfterSteps)) ? Math.max(0, Math.min(200, Math.floor(Number(src.planRemindAfterSteps)))) : DEFAULTS.planRemindAfterSteps,
         reviewEverySteps: Number.isFinite(Number(src.reviewEverySteps)) ? Math.max(0, Math.min(200, Math.floor(Number(src.reviewEverySteps)))) : DEFAULTS.reviewEverySteps,
         reviewOnComplete: typeof src.reviewOnComplete === 'boolean' ? src.reviewOnComplete : DEFAULTS.reviewOnComplete,
+        fastTrackRoutineTurns: typeof src.fastTrackRoutineTurns === 'boolean' ? src.fastTrackRoutineTurns : DEFAULTS.fastTrackRoutineTurns,
       }
     }
 
@@ -528,23 +540,55 @@ window.__ModuleLoader__.load({
               h('span', { className: 'dsh-orch__toggle-desc' }, t('option.reviewOnComplete.desc')),
             ),
           ),
-          h('label', { className: 'dsh-orch__field', style: { maxWidth: '240px' } },
-            h('span', { className: 'dsh-orch__label' }, t('option.reviewEverySteps')),
+          h('label', { className: 'dsh-orch__toggle' },
             h('input', {
-              type: 'number',
-              min: 0,
-              max: 200,
-              step: 1,
-              className: 'dsh-orch__input',
-              value: draft.reviewEverySteps,
+              type: 'checkbox',
+              checked: draft.fastTrackRoutineTurns,
               disabled: controlsDisabled,
-              onChange: (e) => {
-                const rawVal = Number(e.target.value)
-                const nextVal = Number.isFinite(rawVal) ? Math.max(0, Math.min(200, Math.floor(rawVal))) : 0
-                setDraft((prev) => ({ ...prev, reviewEverySteps: nextVal }))
-              },
+              onChange: (e) => setDraft((prev) => ({ ...prev, fastTrackRoutineTurns: e.target.checked })),
             }),
-            h('span', { className: 'dsh-orch__toggle-desc' }, t('option.reviewEverySteps.desc')),
+            h('span', { className: 'dsh-orch__toggle-text' },
+              h('span', { className: 'dsh-orch__toggle-title' }, t('option.fastTrackRoutineTurns')),
+              h('span', { className: 'dsh-orch__toggle-desc' }, t('option.fastTrackRoutineTurns.desc')),
+            ),
+          ),
+          h('div', { className: 'dsh-orch__grid' },
+            h('label', { className: 'dsh-orch__field' },
+              h('span', { className: 'dsh-orch__label' }, t('option.planRemindAfterSteps')),
+              h('input', {
+                type: 'number',
+                min: 0,
+                max: 200,
+                step: 1,
+                className: 'dsh-orch__input',
+                value: draft.planRemindAfterSteps,
+                disabled: controlsDisabled,
+                onChange: (e) => {
+                  const rawVal = Number(e.target.value)
+                  const nextVal = Number.isFinite(rawVal) ? Math.max(0, Math.min(200, Math.floor(rawVal))) : 0
+                  setDraft((prev) => ({ ...prev, planRemindAfterSteps: nextVal }))
+                },
+              }),
+              h('span', { className: 'dsh-orch__toggle-desc' }, t('option.planRemindAfterSteps.desc')),
+            ),
+            h('label', { className: 'dsh-orch__field' },
+              h('span', { className: 'dsh-orch__label' }, t('option.reviewEverySteps')),
+              h('input', {
+                type: 'number',
+                min: 0,
+                max: 200,
+                step: 1,
+                className: 'dsh-orch__input',
+                value: draft.reviewEverySteps,
+                disabled: controlsDisabled,
+                onChange: (e) => {
+                  const rawVal = Number(e.target.value)
+                  const nextVal = Number.isFinite(rawVal) ? Math.max(0, Math.min(200, Math.floor(rawVal))) : 0
+                  setDraft((prev) => ({ ...prev, reviewEverySteps: nextVal }))
+                },
+              }),
+              h('span', { className: 'dsh-orch__toggle-desc' }, t('option.reviewEverySteps.desc')),
+            ),
           ),
         ),
         !writable

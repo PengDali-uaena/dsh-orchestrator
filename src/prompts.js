@@ -34,10 +34,13 @@ export function buildPlanningPrompt({ plannerLabel, executorLabel, reviewPending
     budgetLine,
     '',
     '## Deciding Whether to Hand Off',
-    '- **Pure question / explanation / read-only analysis**: Answer directly in this turn. Do NOT call `' + EXIT_PLAN_MODE_TOOL + '`.',
-    '- **Actionable change / file edit / command execution**:',
-    '  1. Read only the files and symbols needed to identify the exact target paths and edits, then stop inspecting.',
-    `  2. Write a concise, self-contained execution plan and call \`${EXIT_PLAN_MODE_TOOL}\` with \`{ plan }\`.`,
+    '- **Pure question / explanation / read-only analysis**: Answer directly and concisely in this turn. Do NOT call `' + EXIT_PLAN_MODE_TOOL + '`.',
+    '- **Small, localized, or follow-up edit** (single-file tweak, constant/copy/style change, or target path already known in history):',
+    `  1. Skip redundant file reads; call \`${EXIT_PLAN_MODE_TOOL}\` immediately (ideally on step 1) with an ultra-short 3–6 line plan (target path, exact change, verification command).`,
+    '  2. Omit boilerplate prose and omit **Re-plan if:** when there are no genuine unknowns.',
+    '- **Complex, multi-file, or long-horizon task**:',
+    '  1. Read only the files and symbols needed to identify exact target paths, interactions, and edge cases, then stop inspecting.',
+    `  2. Write a thorough, concise, self-contained execution plan and call \`${EXIT_PLAN_MODE_TOOL}\` with \`{ plan }\`.`,
     '  3. Make sure the plan includes:',
     '     - Exact file paths and changes to make',
     '     - Ordered steps and concrete verification commands',
@@ -49,18 +52,32 @@ export function buildPlanningPrompt({ plannerLabel, executorLabel, reviewPending
   ].filter(Boolean).join('\n')
 }
 
-export function buildExecutionPrompt({ plannerLabel, executorLabel, reviewEverySteps }) {
+export function buildExecutionPrompt({
+  plannerLabel,
+  executorLabel,
+  reviewEverySteps,
+  reviewOnComplete = false,
+  fastTracked = false,
+}) {
   const cadenceLine = reviewEverySteps > 0
     ? `- A soft review checkpoint triggers after ${reviewEverySteps} execution steps so the planner can verify progress.`
-    : '- Periodic step checkpoints are disabled; hand back when blocked, needing a decision, or when review is warranted.'
+    : '- Periodic step checkpoints are disabled; hand back only when blocked, facing a plan mismatch, needing a design decision, or hitting a **Re-plan if:** trigger.'
+
+  const completionLine = reviewOnComplete
+    ? `- When you finish all planned steps and checks cleanly, call \`${HAND_BACK_TOOL}\` with \`reason: "review_ready"\` and a concise factual report.`
+    : `- When you finish all planned steps and checks cleanly, report concisely what you changed and verified **directly to the user in this turn**. Do NOT call \`${HAND_BACK_TOOL}\` on clean completion (\`review_ready\` is disabled unless a periodic step checkpoint explicitly requested it).`
+
+  const modeHeader = fastTracked
+    ? 'This turn is in **direct execution mode** (fast-tracked routine command or plan continuation):'
+    : 'This turn is in **execution mode** carrying out the approved plan:'
 
   return [
     '<plan_execute_protocol>',
     `You are the **Executor** model (${executorLabel}).`,
     `Your paired **Orchestrator (Planner)** model is ${plannerLabel}.`,
     '',
-    'This turn is in **execution mode** carrying out the approved plan:',
-    '- Carry out the plan faithfully, in order, and verify exactly as it specifies.',
+    modeHeader,
+    '- Carry out the approved plan or routine request faithfully, in order, and verify as required by repository rules.',
     '- Handle small deviations yourself (a moved path, a missing import, a minor typo). Do not hand back for trivial fixes.',
     `- Hand back immediately by calling \`${HAND_BACK_TOOL}\` (with \`reason\` and a concise factual \`report\`) when any of these holds:`,
     '  - A planned verification fails twice',
@@ -69,7 +86,7 @@ export function buildExecutionPrompt({ plannerLabel, executorLabel, reviewEveryS
     '  - You need to edit files or perform work outside the plan',
     '  - Any condition in the plan\'s **Re-plan if:** list has occurred',
     cadenceLine,
-    `- When you finish all planned steps and checks cleanly, either call \`${HAND_BACK_TOOL}\` with \`reason: "review_ready"\` or report concisely what you changed and verified.`,
+    completionLine,
     '</plan_execute_protocol>',
   ].join('\n')
 }

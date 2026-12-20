@@ -42,8 +42,10 @@ All fields are declared `.volatile()` so edits apply immediately without restart
 | `executorModel` | `""` | Model ID for the Executor Model |
 | `executorReasoningEffort` | `""` | Optional reasoning effort for the Executor Model |
 | `allowReadOnlyShell` | `true` | Allow read-only shell commands during planning |
+| `planRemindAfterSteps` | `8` | Planning steps before reminding planner to wrap up and hand off (`0` disables) |
 | `reviewEverySteps` | `12` | Execution steps before reminding executor to hand back (`0` disables) |
-| `reviewOnComplete` | `false` | Automatically trigger a planner review when an execution turn ends naturally |
+| `reviewOnComplete` | `false` | Allow/trigger a planner review when an execution turn completes cleanly |
+| `fastTrackRoutineTurns` | `true` | Route pure commit/push commands and active-plan continuations directly to Executor |
 
 ## Structure
 

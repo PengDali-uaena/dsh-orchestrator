@@ -73,14 +73,14 @@ export function registerOrchestratorTools({
   const disposeHandBack = ctx.tools.register(
     {
       name: HAND_BACK_TOOL,
-      description: 'Hand control back from the Executor model to the Orchestrator (Planner) model for plan review or a design decision.',
+      description: 'Hand control back from the Executor model to the Orchestrator (Planner) model when blocked, encountering a plan mismatch, needing a design decision, or when a review checkpoint / reviewOnComplete explicitly requires review.',
       parameters: {
         type: 'object',
         properties: {
           reason: {
             type: 'string',
             enum: ['needs_decision', 'plan_mismatch', 'blocked', 'review_ready'],
-            description: 'Why control is being handed back to the planner.',
+            description: 'Why control is being handed back to the planner. Do not use "review_ready" on clean completion unless reviewOnComplete or a periodic checkpoint requested review.',
           },
           report: {
             type: 'string',
@@ -103,16 +103,24 @@ export function registerOrchestratorTools({
         render(out) {
           return [{
             type: 'text',
-            text: `Handed control back to Orchestrator (${out.planner}) for plan review.`,
+            text: out.handedBack
+              ? `Handed control back to Orchestrator (${out.planner}) for plan review.`
+              : 'Review hand-back skipped because reviewOnComplete is disabled. Deliver your concise final summary of changes and verification directly to the user in this turn.',
           }]
         },
       },
       async execute(args, exec) {
         const cfg = getConfig()
         const planner = formatModelTarget(cfg.plannerProvider, cfg.plannerModel, cfg.plannerReasoningEffort)
-        const currentPlan = stateStore.get(exec.agent).currentPlan
+        const prevState = stateStore.get(exec.agent)
+        const currentPlan = prevState.currentPlan
         const reason = String(args?.reason ?? 'review_ready')
         const report = String(args?.report ?? '').trim()
+
+        if (reason === 'review_ready' && !cfg.reviewOnComplete && !prevState.reviewNoticeSent) {
+          return { handedBack: false, planner }
+        }
+
         const state = stateStore.enterPlanning(exec.agent, { reviewPending: true })
         state.handoffQueued = true
         exec.concludeTurn()
